@@ -1,0 +1,130 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local SoundService = game:GetService("SoundService")
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local HOTKEY = Enum.KeyCode.K
+local SOUND_ID = "rbxassetid://110604331602474"
+local SOUND_VOLUME = 2
+local KICK_DELAY = 0.35
+
+local old = playerGui:FindFirstChild("BrainrotKickGui")
+if old then old:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "BrainrotKickGui"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 999
+gui.Parent = playerGui
+
+-- Botón circular
+local button = Instance.new("TextButton")
+button.Name = "KickButton"
+button.Size = UDim2.fromOffset(85, 85)
+button.Position = UDim2.new(0.5, 0, 0.5, 0)
+button.AnchorPoint = Vector2.new(0.5, 0.5)
+button.BackgroundColor3 = Color3.fromRGB(255, 255, 255) -- Fondo blanco
+button.Text = "KICK"
+button.TextColor3 = Color3.fromRGB(0, 0, 0) -- Texto negro
+button.Font = Enum.Font.GothamBlack
+button.TextSize = 16
+button.AutoButtonColor = false
+button.BorderSizePixel = 0
+button.Active = true
+button.ClipsDescendants = true
+button.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(1, 0)
+corner.Parent = button
+
+-- Borde parpadeante
+local stroke = Instance.new("UIStroke")
+stroke.Thickness = 4
+stroke.Color = Color3.fromRGB(0, 0, 0)
+stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+stroke.Parent = button
+
+-- Bucle para que el borde parpadee entre negro y blanco
+task.spawn(function()
+    while button.Parent do
+        stroke.Color = Color3.fromRGB(0, 0, 0)
+        task.wait(0.3)
+        if not button.Parent then break end
+        stroke.Color = Color3.fromRGB(255, 255, 255)
+        task.wait(0.3)
+    end
+end)
+
+local kicked = false
+local function doKick()
+    if kicked then return end
+    kicked = true
+    button.Text = "..."
+
+    local sound = Instance.new("Sound")
+    sound.SoundId = SOUND_ID
+    sound.Volume = SOUND_VOLUME
+    sound.Parent = SoundService
+    sound:Play()
+
+    task.delay(KICK_DELAY, function()
+        player:Kick("your best brainrot")
+    end)
+end
+
+-- ===== ARRASTRE =====
+local dragging = false
+local dragStart = nil
+local startPos = nil
+local moved = false
+
+local function beginDrag(input)
+    dragging = true
+    moved = false
+    dragStart = input.Position
+    startPos = button.Position
+end
+
+button.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        beginDrag(input)
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if not dragging then return end
+    if input.UserInputType ~= Enum.UserInputType.MouseMovement
+    and input.UserInputType ~= Enum.UserInputType.Touch then return end
+
+    local delta = input.Position - dragStart
+    if delta.Magnitude > 4 then moved = true end
+
+    button.Position = UDim2.new(
+        startPos.X.Scale, startPos.X.Offset + delta.X,
+        startPos.Y.Scale, startPos.Y.Offset + delta.Y
+    )
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        if dragging then
+            dragging = false
+            if not moved then
+                doKick()
+            end
+        end
+    end
+end)
+
+-- ===== TECLA =====
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == HOTKEY then
+        doKick()
+    end
+end)
